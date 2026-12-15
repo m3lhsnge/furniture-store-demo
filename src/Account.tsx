@@ -2,7 +2,7 @@ import { passwordError, passwordHelp } from './password'
 import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { ArrowLeft, ArrowRight, Eye, EyeOff, LockKeyhole, Mail, UserRound } from 'lucide-react'
-import { setRememberSession, supabase } from './lib/supabase'
+import { clearPasswordRecovery, isPasswordRecoveryPending, setRememberSession, supabase } from './lib/supabase'
 import { isOperator } from './roles'
 import { homeClick, navigate } from './navigation'
 
@@ -16,7 +16,7 @@ export default function Account() {
   const [role, setRole] = useState('customer')
   const [roleReady, setRoleReady] = useState(false)
   const [roleError, setRoleError] = useState(false)
-  const [recovery, setRecovery] = useState(window.location.hash.includes('type=recovery'))
+  const [recovery, setRecovery] = useState(isPasswordRecoveryPending)
   const [ready, setReady] = useState(false)
   const [mode, setMode] = useState<Mode>('login')
   const [busy, setBusy] = useState(false)
@@ -31,6 +31,7 @@ export default function Account() {
     void supabase.auth.getSession().then(({ data, error }) => {
       if (!live) return
       setSession(data.session)
+      if (!data.session) { clearPasswordRecovery(); setRecovery(false) }
       setReady(true)
       if (error) setMessage('Oturum bilgisi alınamadı. Yeniden giriş yapın.')
     })
@@ -131,6 +132,7 @@ export default function Account() {
     }
     const signedOut = await supabase.auth.signOut({ scope: 'global' })
     if (signedOut.error) { setMessage('Şifre güncellendi ancak diğer oturumlar kapatılamadı. “Tüm oturumları kapat” düğmesini tekrar deneyin.'); setBusy(false); return }
+    clearPasswordRecovery()
     setRecovery(false)
     setRecoveryPasswordSaved(false)
     history.replaceState(null, '', '/account')

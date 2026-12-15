@@ -26,5 +26,31 @@ export function setRememberSession(remember: boolean) {
   rememberSession = remember
 }
 
+// The client consumes and clears the URL hash during start-up, before the lazily loaded
+// account page can see it, so the recovery state is captured here and kept per tab.
+const recoveryKey = 'nordic-password-recovery'
+
+function markPasswordRecovery() {
+  try { window.sessionStorage.setItem(recoveryKey, '1') } catch { /* Storage unavailable. */ }
+}
+
+export function isPasswordRecoveryPending() {
+  try { return typeof window !== 'undefined' && window.sessionStorage.getItem(recoveryKey) === '1' } catch { return false }
+}
+
+export function clearPasswordRecovery() {
+  try { window.sessionStorage.removeItem(recoveryKey) } catch { /* Storage unavailable. */ }
+}
+
+if (typeof window !== 'undefined') {
+  const params = new URLSearchParams(window.location.hash.slice(1))
+  if (params.get('type') === 'recovery' && params.has('access_token')) markPasswordRecovery()
+}
+
 // No configuration means local demo mode. Never use secret/service-role keys here.
 export const supabase = url && key ? createClient(url, key, { auth: { storage: browserStorage } }) : null
+
+supabase?.auth.onAuthStateChange(event => {
+  if (event === 'PASSWORD_RECOVERY') markPasswordRecovery()
+  else if (event === 'SIGNED_OUT') clearPasswordRecovery()
+})
