@@ -50,6 +50,7 @@ export function useCatalog(admin = false) {
  useEffect(()=>{const refreshIfStale=()=>{if(Date.now()-catalogFetchedAt[cacheKey]>catalogFreshForMs)void reload()};refreshIfStale();const refresh=()=>{void reload()};window.addEventListener('focus',refreshIfStale);window.addEventListener('nordic-catalog-refresh',refresh);return()=>{window.removeEventListener('focus',refreshIfStale);window.removeEventListener('nordic-catalog-refresh',refresh)}},[cacheKey,reload])
  return {products,categories,loading,error,reload}
 }
+export const hasPhoto = (product: {image_url?: string | null}) => Boolean(product.image_url) && product.image_url !== '/assets/product-grid.png'
 export function photoStyle(product: {id:number; image_url?: string | null; position?:string}): CSSProperties {
  const sprite = !product.image_url || product.image_url === '/assets/product-grid.png'
  return {backgroundImage: `url(${JSON.stringify(sprite ? '/assets/product-grid.webp' : product.image_url)})`,backgroundSize:sprite?'200% 200%':'cover',backgroundPosition:sprite?(product.position || ['0% 0%','100% 0%','0% 100%','100% 100%'][(product.id-1)%4]):'center'}

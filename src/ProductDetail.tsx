@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { photoStyle, type CatalogProduct, type ProductOption } from './catalog'
 
-export default function ProductDetail({ product, category, add, back, favorite, toggleFavorite }: {
+export default function ProductDetail({ product, category, add, back, favorite, toggleFavorite, openCategory }: {
   product: CatalogProduct; category: string; add: (finish: string, option?: ProductOption) => void
-  back: () => void; favorite: boolean; toggleFavorite: () => void
+  back: () => void; favorite: boolean; toggleFavorite: () => void; openCategory?: () => void
 }) {
   const options = product.options || []
   const galleryImages = Array.from(new Set([product.image_url, ...(product.gallery || []), ...options.map(option => option.image_url)].filter(Boolean))) as string[]
@@ -21,6 +21,14 @@ export default function ProductDetail({ product, category, add, back, favorite, 
   const legs = [...new Set(matchingFabric.map(option => option.leg))]
   const hasLeg = legs.some(Boolean)
   const price = product.price + (selected?.price_delta || 0)
+  const soldOut = !product.in_stock || (selected ? selected.stock_quantity <= 0 : false)
+  const fabricSoldOut = (fabric: string) => !options.some(option => option.fabric === fabric && option.stock_quantity > 0)
+  const legSoldOut = (leg: string) => !matchingFabric.some(option => option.leg === leg && option.stock_quantity > 0)
+  const dimensionRows = Object.entries(product.dimensions || {}).flatMap(([name, value]) => {
+    const match = /^\s*G\s*([\d.,]+)\s*[×x]\s*Y\s*([\d.,]+)\s*[×x]\s*D\s*([\d.,]+)\s*(\w+)?\s*$/i.exec(value)
+    if (match) { const unit = match[4] || 'cm'; return [['Genişlik', `${match[1]} ${unit}`], ['Yükseklik', `${match[2]} ${unit}`], ['Derinlik', `${match[3]} ${unit}`]] }
+    return [[name.charAt(0).toLocaleUpperCase('tr-TR') + name.slice(1), value]]
+  })
 
   useEffect(() => { if (zoom) ref.current?.showModal(); else ref.current?.close() }, [zoom])
   useEffect(() => { document.title = `${product.title} | Nordic Living`; return () => { document.title = 'Nordic Living' } }, [product.title])
@@ -39,12 +47,12 @@ export default function ProductDetail({ product, category, add, back, favorite, 
   }
 
   return <main className="product-page page-width">
-    <nav className="breadcrumbs"><button onClick={back}>Koleksiyon</button> / {category} / {product.title}</nav>
+    <nav className="breadcrumbs" aria-label="Gezinme yolu"><button onClick={back}>Koleksiyon</button> / {openCategory && category ? <button onClick={openCategory}>{category}</button> : category} / <span aria-current="page">{product.title}</span></nav>
     <div className="product-layout"><section><button className="gallery-main" onClick={() => setZoom(true)} aria-label="Görseli büyüt">{photo()}<span>＋ Büyüt</span></button><div className="thumbnails">{images.map((src, position) => <button aria-label={`${position + 1}. fotoğraf`} aria-pressed={index === position} key={src} onClick={() => setIndex(position)}>{src === '/assets/product-grid.png' ? <div style={photoStyle(product)} /> : <img loading="lazy" src={src} alt="" />}</button>)}</div></section>
       <section className="purchase-panel"><p className="eyebrow">{category}</p><h1>{product.title}</h1><button className="detail-favorite" type="button" aria-pressed={favorite} onClick={toggleFavorite}>{favorite ? '♥ Favorilerimden çıkar' : '♡ Favorilerime ekle'}</button><div className="detail-price-row"><p className="detail-price">₺{price.toLocaleString('tr-TR')}</p><span className="demo-price-note">Demo fiyat · Satış teklifi değildir</span></div><p>{product.description}</p>
-        {options.length > 0 ? <div className="option-selectors">{hasFabric && <label>Kumaş / Malzeme<select value={selected?.fabric || ''} onChange={event => selectFabric(event.target.value)}>{fabrics.map(value => <option key={value} value={value}>{value || 'Standart'}</option>)}</select></label>}{hasLeg && <label>Ayak / Gövde<select value={selected?.leg || ''} onChange={event => selectLeg(event.target.value)}>{legs.map(value => <option key={value} value={value}>{value || 'Standart'}</option>)}</select></label>}</div> : product.variants?.length > 0 && <label>Malzeme / Renk<select value={finish} onChange={event => setFinish(event.target.value)}>{product.variants.map(value => <option key={value}>{value}</option>)}</select></label>}
-        <div className="purchase-action"><button className="checkout-button" disabled={price < 0} onClick={() => add(selected ? [selected.fabric, selected.leg].filter(Boolean).join(' · ') : finish, selected)}>Sepete Ekle</button></div>
-        <details open><summary>Ölçüler ve özellikler</summary>{Object.entries(product.dimensions || {}).map(([name, value]) => <p key={name}>{name}: {value}</p>)}{!Object.keys(product.dimensions || {}).length && <p>Ölçü bilgisi için bizimle iletişime geçin.</p>}</details><details><summary>Malzeme ve bakım</summary><p>Görseller ve özellikler demo sunum içindir. Gerçek ürün bakım talimatı veya satış taahhüdü oluşturmaz.</p></details><details><summary>Teslimat ve kurulum</summary><p>Bu projede gerçek teslimat veya kurulum hizmeti sunulmaz. Sipariş kaydı yalnızca yazılım akışını denemek içindir.</p></details>
+        {options.length > 0 ? <div className="option-selectors">{hasFabric && <label>Kumaş / Malzeme<select value={selected?.fabric || ''} onChange={event => selectFabric(event.target.value)}>{fabrics.map(value => <option key={value} value={value}>{(value || 'Standart') + (fabricSoldOut(value) ? ' (tükendi)' : '')}</option>)}</select></label>}{hasLeg && <label>Ayak / Gövde<select value={selected?.leg || ''} onChange={event => selectLeg(event.target.value)}>{legs.map(value => <option key={value} value={value}>{(value || 'Standart') + (legSoldOut(value) ? ' (tükendi)' : '')}</option>)}</select></label>}</div> : product.variants?.length > 0 && <label>Malzeme / Renk<select value={finish} onChange={event => setFinish(event.target.value)}>{product.variants.map(value => <option key={value}>{value}</option>)}</select></label>}
+        <div className="purchase-action"><span className="sticky-price" aria-hidden="true">₺{price.toLocaleString('tr-TR')}</span><button className="checkout-button" disabled={price < 0 || soldOut} onClick={() => add(selected ? [selected.fabric, selected.leg].filter(Boolean).join(' · ') : finish, selected)}>{soldOut ? 'Tükendi' : 'Sepete Ekle'}</button></div>{soldOut && <p className="stock-note" role="status">Bu seçenek şu anda stokta yok{options.length > 1 ? '; başka bir kumaş veya ayak seçebilirsiniz' : ''}.</p>}
+        <details open><summary>Ölçüler ve özellikler</summary>{dimensionRows.length ? <dl className="dimension-list">{dimensionRows.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl> : <p>Ölçü bilgisi için bizimle iletişime geçin.</p>}</details><details><summary>Malzeme ve bakım</summary><p>Görseller ve özellikler demo sunum içindir. Gerçek ürün bakım talimatı veya satış taahhüdü oluşturmaz.</p></details><details><summary>Teslimat ve kurulum</summary><p>Bu projede gerçek teslimat veya kurulum hizmeti sunulmaz. Sipariş kaydı yalnızca yazılım akışını denemek içindir.</p></details>
       </section></div>
     <dialog className="lightbox" ref={ref} onCancel={() => setZoom(false)} onKeyDown={event => { if (event.key === 'ArrowRight') setIndex((index + 1) % images.length); if (event.key === 'ArrowLeft') setIndex((index - 1 + images.length) % images.length) }}><button autoFocus className="lightbox-close" onClick={() => setZoom(false)}>Kapat ×</button>{photo(true)}<div className="lightbox-controls"><button onClick={() => setIndex((index - 1 + images.length) % images.length)}>← Önceki</button><span>{index + 1} / {images.length}</span><button onClick={() => setIndex((index + 1) % images.length)}>Sonraki →</button></div></dialog>
   </main>
