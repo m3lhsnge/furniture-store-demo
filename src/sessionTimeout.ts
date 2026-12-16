@@ -1,5 +1,5 @@
 import type { Session } from '@supabase/supabase-js'
-import { supabase } from './lib/supabase'
+import { isLocalAuthEvent, supabase } from './lib/supabase'
 
 const idleMs = 30 * 60 * 1000
 const touchEveryMs = 2 * 60 * 1000
@@ -82,7 +82,7 @@ export function startSessionTimeout() {
     if (!signingOut) touchServer()
   }
 
-  auth.auth.onAuthStateChange((_event, session) => { window.setTimeout(() => handleSession(session), 0) })
+  auth.auth.onAuthStateChange((_event, session) => { if (isLocalAuthEvent(session)) window.setTimeout(() => handleSession(session), 0) })
   for (const event of ['pointerdown', 'pointermove', 'keydown', 'scroll']) window.addEventListener(event, activity, { passive: true })
   window.addEventListener('focus', () => { if (activeId) { schedule(); activity() } })
   document.addEventListener('visibilitychange', () => { if (!document.hidden && activeId) { schedule(); activity() } })

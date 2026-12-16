@@ -22,6 +22,25 @@ const browserStorage = typeof window === 'undefined' ? undefined : {
   },
 }
 
+function storedAccessToken(): string | null {
+  for (const store of [window.sessionStorage, window.localStorage]) {
+    for (let index = 0; index < store.length; index++) {
+      const storageKey = store.key(index)
+      if (!storageKey || !/^sb-.+-auth-token$/.test(storageKey)) continue
+      try { return JSON.parse(store.getItem(storageKey) || 'null')?.access_token ?? null } catch { return null }
+    }
+  }
+  return null
+}
+
+// supabase-js mirrors auth events to every open tab, but sessions that are not remembered live
+// in this tab's sessionStorage only. Another tab signing in or out must not replace this tab's
+// session in the UI, so listeners accept only events that match what this tab has stored.
+export function isLocalAuthEvent(session: { access_token: string } | null) {
+  if (typeof window === 'undefined') return true
+  try { return (session?.access_token ?? null) === storedAccessToken() } catch { return true }
+}
+
 export function setRememberSession(remember: boolean) {
   rememberSession = remember
 }

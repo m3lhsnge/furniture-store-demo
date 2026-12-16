@@ -40,7 +40,7 @@ test('idle sessions, shared activity, revocation and logout retries', async () =
   const session = id => ({access_token:'x.'+Buffer.from(JSON.stringify({session_id:id})).toString('base64url')+'.x'})
   try {
     let source = await readFile(new URL('../src/sessionTimeout.ts',import.meta.url),'utf8')
-    source=source.replace("import { supabase } from './lib/supabase'",'const supabase = globalThis.__sessionTestClient')
+    source=source.replace("import { isLocalAuthEvent, supabase } from './lib/supabase'",'const supabase = globalThis.__sessionTestClient; const isLocalAuthEvent = () => true')
     const js=stripTypeScriptTypes(source)
     const module=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
     module.startSessionTimeout()

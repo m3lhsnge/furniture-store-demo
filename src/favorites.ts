@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { supabase } from './lib/supabase'
+import { isLocalAuthEvent, supabase } from './lib/supabase'
 
 const legacyKey = 'nordic-favorites'
 const pendingKey = 'nordic-pending-favorite'
@@ -28,7 +28,7 @@ export function useFavorites() {
     if (!supabase) { setAuthReady(true); setLoading(false); return }
     let live = true
     void supabase.auth.getSession().then(({ data }) => { if (live) { setUserId(data.session?.user.id ?? null); setAuthReady(true) } })
-    const { data } = supabase.auth.onAuthStateChange((event, session) => { if (live) { setUserId(session?.user.id ?? null); if(event !== 'INITIAL_SESSION')setAuthReady(true) } })
+    const { data } = supabase.auth.onAuthStateChange((event, session) => { if (live && isLocalAuthEvent(session)) { setUserId(session?.user.id ?? null); if(event !== 'INITIAL_SESSION')setAuthReady(true) } })
     return () => { live = false; data.subscription.unsubscribe() }
   }, [])
 

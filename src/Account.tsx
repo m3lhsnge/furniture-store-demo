@@ -2,7 +2,7 @@ import { passwordError, passwordHelp } from './password'
 import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { ArrowLeft, ArrowRight, Eye, EyeOff, LockKeyhole, Mail, UserRound } from 'lucide-react'
-import { clearPasswordRecovery, isPasswordRecoveryPending, setRememberSession, supabase } from './lib/supabase'
+import { clearPasswordRecovery, isLocalAuthEvent, isPasswordRecoveryPending, setRememberSession, supabase } from './lib/supabase'
 import { isOperator } from './roles'
 import { homeClick, navigate } from './navigation'
 
@@ -36,7 +36,7 @@ export default function Account() {
       if (error) setMessage('Oturum bilgisi alınamadı. Yeniden giriş yapın.')
     })
     const { data } = supabase.auth.onAuthStateChange((event, next) => {
-      if (!live) return
+      if (!live || !isLocalAuthEvent(next)) return
       setSession(next)
       setReady(true)
       if (event === 'PASSWORD_RECOVERY') setRecovery(true)
@@ -112,8 +112,14 @@ export default function Account() {
           if (error) throw error
         }
       }
-    } catch {
-      setMessage(mode === 'reset' ? 'Bağlantı gönderilemedi. Daha sonra yeniden deneyin.' : mode === 'signup' ? 'Kayıt tamamlanamadı. Bilgilerinizi kontrol edin.' : 'Giriş yapılamadı. E-posta, şifre ve aktivasyonu kontrol edin.')
+    } catch (error) {
+      const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : ''
+      if (code === 'over_request_rate_limit' || code === 'over_email_send_rate_limit') setMessage('Çok fazla deneme yapıldı. Birkaç dakika sonra yeniden deneyin.')
+      else if (mode === 'reset') setMessage('Bağlantı gönderilemedi. Daha sonra yeniden deneyin.')
+      else if (mode === 'signup') setMessage(code === 'weak_password' ? 'Şifre yeterince güçlü değil. ' + passwordHelp : 'Kayıt tamamlanamadı. Bilgilerinizi kontrol edin.')
+      else if (code === 'invalid_credentials') setMessage('E-posta adresi veya şifre hatalı.')
+      else if (code === 'email_not_confirmed') setMessage('E-posta adresiniz henüz doğrulanmadı. Gelen kutunuzdaki aktivasyon bağlantısını açın.')
+      else setMessage('Giriş yapılamadı. Bağlantınızı kontrol edip yeniden deneyin.')
     } finally { setBusy(false) }
   }
 
